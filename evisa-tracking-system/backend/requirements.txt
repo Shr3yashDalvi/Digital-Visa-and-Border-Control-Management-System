@@ -1,0 +1,37 @@
+# Web framework
+fastapi==0.115.6
+
+# ASGI server (runs the app)
+uvicorn[standard]==0.34.0
+
+# Environment variables from .env file
+python-dotenv==1.0.1
+
+# Read settings from .env with validation
+pydantic-settings==2.7.1
+
+# Database ORM (talk to PostgreSQL using Python classes)
+sqlalchemy==2.0.36
+
+# Database migration tool
+alembic==1.14.0
+
+# PostgreSQL driver for Python
+psycopg2-binary==2.9.10
+
+# Password hashing
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+
+# JWT tokens
+python-jose[cryptography]==3.3.0
+
+# Email validation for Pydantic
+email-validator==2.2.0
+
+# Required for file upload forms in FastAPI
+python-multipart==0.0.20
+
+# QR code generation
+qrcode[pil]==8.0
+Pillow==11.1.0

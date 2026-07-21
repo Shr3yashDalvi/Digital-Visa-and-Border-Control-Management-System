@@ -1,0 +1,22 @@
+﻿# Python
+venv/
+__pycache__/
+*.pyc
+# Environment
+.env
+*.env
+# Node
+node_modules/
+dist/
+build/
+# Uploads
+uploads/
+backend/uploads/
+evisa-tracking-system/backend/uploads/
+# VS Code
+.vscode/
+# OS
+.DS_Store
+Thumbs.db
+# Logs
+*.log
