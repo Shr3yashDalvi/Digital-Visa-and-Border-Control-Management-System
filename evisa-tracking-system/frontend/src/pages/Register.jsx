@@ -20,7 +20,7 @@ function getRegisterErrorMessage(error) {
   if (!message) {
     if (!error?.response && error?.message === "Network Error") {
       message =
-        "Cannot reach backend API. Start FastAPI on port 8000 and verify VITE_API_URL in frontend/.env";
+        "Cannot reach backend API. Start FastAPI on port 8000 and verify VITE_API_BASE_URL in frontend/.env";
     } else {
       message = error?.message || "Registration failed";
     }

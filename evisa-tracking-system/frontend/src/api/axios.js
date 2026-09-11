@@ -1,7 +1,16 @@
 import axios from "axios";
 
+/**
+ * API base URL:
+ * - Local: defaults to http://localhost:8000/api/v1
+ * - Vercel: set VITE_API_BASE_URL to your Render backend
+ *
+ * Also accepts older VITE_API_URL for backwards compatibility.
+ */
 const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8001/api/v1";
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  "http://localhost:8000/api/v1";
 
 /**
  * Shared Axios instance for all API calls.

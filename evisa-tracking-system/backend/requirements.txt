@@ -7,6 +7,9 @@ uvicorn[standard]==0.34.0
 # Environment variables from .env file
 python-dotenv==1.0.1
 
+# Data validation (also used by FastAPI)
+pydantic==2.10.4
+
 # Read settings from .env with validation
 pydantic-settings==2.7.1
 

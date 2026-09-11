@@ -19,6 +19,7 @@ A full-stack learning and portfolio project that simulates a digital visa platfo
 - [Demo walkthrough](#demo-walkthrough)
 - [Screenshots](#screenshots)
 - [Environment variables](#environment-variables)
+- [Deployment Guide](#deployment-guide)
 - [Future improvements](#future-improvements)
 
 ---
@@ -331,16 +332,113 @@ Example markdown after adding images:
 | Variable | Example | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | `postgresql://postgres:pass@localhost:5432/evisa_db` | PostgreSQL connection |
-| `JWT_SECRET_KEY` | long random string | JWT signing key |
-| `JWT_ALGORITHM` | `HS256` | JWT algorithm |
+| `SECRET_KEY` | long random string | JWT signing key |
+| `ALGORITHM` | `HS256` | JWT algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | Token lifetime |
+| `BACKEND_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins (comma-separated) |
 | `UPLOAD_DIR` | `uploads` | Local upload folder |
 
 ### Frontend (`frontend/.env`)
 
 | Variable | Example | Description |
 |----------|---------|-------------|
-| `VITE_API_URL` | `http://127.0.0.1:8000/api/v1` | Backend API base URL |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend API base URL |
+
+---
+
+## Deployment Guide
+
+Deploy this project as:
+
+1. **PostgreSQL** → Render  
+2. **FastAPI backend** → Render Web Service  
+3. **React frontend** → Vercel  
+
+**Important about uploads:**  
+Uploaded documents and generated QR codes are stored locally for demo purposes. On cloud platforms with ephemeral storage (like Render free disk), files may be reset after redeploy/restart. For production, use Cloudinary, Supabase Storage, AWS S3, or persistent storage. Local upload code is unchanged for this demo.
+
+### 1. Render PostgreSQL
+
+Create a PostgreSQL database on Render:
+
+| Setting | Value |
+|---------|--------|
+| Name | `digital-visa-db` |
+| Database Name | `evisa_db` |
+| User | `evisa_user` |
+
+After creation, copy the **Internal Database URL** (use this for the backend on Render).
+
+> Tip: If the URL starts with `postgres://`, the app auto-converts it to `postgresql://` for SQLAlchemy.
+
+### 2. Render FastAPI backend
+
+Create a **Web Service** from your GitHub repo:
+
+| Setting | Value |
+|---------|--------|
+| Runtime | Python |
+| Root Directory | `evisa-tracking-system/backend` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"` |
+
+**Environment variables (Render):**
+
+| Key | Value |
+|-----|--------|
+| `DATABASE_URL` | Render **Internal** Database URL |
+| `SECRET_KEY` | Strong random secret (do not use the example) |
+| `ALGORITHM` | `HS256` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` |
+| `BACKEND_CORS_ORIGINS` | `https://YOUR-VERCEL-APP.vercel.app,http://localhost:5173,http://127.0.0.1:5173` |
+
+After deploy, test:
+
+- `https://YOUR-RENDER-BACKEND.onrender.com/health`
+- `https://YOUR-RENDER-BACKEND.onrender.com/docs`
+
+**Seed demo users (Render Shell):**
+
+```bash
+python -m scripts.seed_test_users
+```
+
+Demo logins (password `test123`):
+
+- `traveller@test.com`
+- `admin@test.com`
+- `officer@test.com`
+
+### 3. Vercel React frontend
+
+Create a Vercel project from the same GitHub repo:
+
+| Setting | Value |
+|---------|--------|
+| Framework Preset | Vite |
+| Root Directory | `evisa-tracking-system/frontend` |
+| Install Command | `npm install` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+
+**Environment variable (Vercel):**
+
+| Key | Value |
+|-----|--------|
+| `VITE_API_BASE_URL` | `https://YOUR-RENDER-BACKEND.onrender.com/api/v1` |
+
+### 4. Final CORS sync
+
+1. Copy your Vercel URL (e.g. `https://digital-visa-xyz.vercel.app`)
+2. Update Render `BACKEND_CORS_ORIGINS` to include that URL
+3. Redeploy the Render backend
+
+### 5. Final testing flow
+
+1. Open the Vercel frontend  
+2. Login as traveller → apply → upload documents  
+3. Login as admin → verify docs → approve → generate code  
+4. Login as officer → verify code → record entry/exit  
 
 ---
 

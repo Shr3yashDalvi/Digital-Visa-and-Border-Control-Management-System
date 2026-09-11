@@ -8,7 +8,9 @@ export function getBackendFileUrl(path) {
   }
 
   const apiUrl =
-    import.meta.env.VITE_API_URL || "http://127.0.0.1:8001/api/v1";
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:8000/api/v1";
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, "");
   const normalized = path.replace(/\\/g, "/").replace(/^\//, "");
   return `${baseUrl}/${normalized}`;

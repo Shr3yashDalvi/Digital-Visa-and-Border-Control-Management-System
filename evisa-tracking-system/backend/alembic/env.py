@@ -24,7 +24,9 @@ from app.core.database import Base
 # Alembic Config object (reads alembic.ini)
 config = context.config
 
-# Load DATABASE_URL from .env into Alembic config
+# Load DATABASE_URL from environment / .env into Alembic config.
+# On Render, set DATABASE_URL in the Web Service environment variables.
+# Do not hardcode a local connection string here.
 settings = get_settings()
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
