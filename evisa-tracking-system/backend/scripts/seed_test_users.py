@@ -1,5 +1,5 @@
 """
-Seed demo accounts for local testing and Render Shell.
+Seed demo accounts for Render Shell (and local Alembic DBs with user_role enum).
 
 Run from the backend folder:
     python -m scripts.seed_test_users
@@ -18,7 +18,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.security import hash_password
@@ -53,80 +52,46 @@ DEMO_USERS = [
     },
 ]
 
-
-def _role_is_postgres_enum(db: Session) -> bool:
+# Explicit CAST to PostgreSQL enum user_role (fixes VARCHAR mismatch on Render).
+# ON CONFLICT (email) updates existing users — no duplicates.
+UPSERT_SQL = text(
     """
-    True when users.role is PostgreSQL enum user_role (Render / Alembic).
-    False when it is VARCHAR (some local setups).
-    """
-    row = db.execute(
-        text(
-            """
-            SELECT udt_name
-            FROM information_schema.columns
-            WHERE table_schema = 'public'
-              AND table_name = 'users'
-              AND column_name = 'role'
-            """
-        )
-    ).fetchone()
-    return bool(row and row[0] == "user_role")
-
-
-def _upsert_sql(use_enum_cast: bool):
-    """
-    Build INSERT ... ON CONFLICT upsert.
-
-    On Render the role column is enum user_role, so we CAST.
-    Locally it may be VARCHAR, so we insert the string as-is.
-    """
-    role_expr = "CAST(:role AS user_role)" if use_enum_cast else ":role"
-    return text(
-        f"""
-        INSERT INTO users (
-            name,
-            email,
-            password_hash,
-            role,
-            passport_number,
-            nationality,
-            created_at
-        )
-        VALUES (
-            :name,
-            :email,
-            :password_hash,
-            {role_expr},
-            :passport_number,
-            :nationality,
-            NOW()
-        )
-        ON CONFLICT (email) DO UPDATE SET
-            name = EXCLUDED.name,
-            password_hash = EXCLUDED.password_hash,
-            role = EXCLUDED.role,
-            passport_number = EXCLUDED.passport_number,
-            nationality = EXCLUDED.nationality
-        """
+    INSERT INTO users (
+        name,
+        email,
+        password_hash,
+        role,
+        passport_number,
+        nationality,
+        created_at
     )
+    VALUES (
+        :name,
+        :email,
+        :password_hash,
+        CAST(:role AS user_role),
+        :passport_number,
+        :nationality,
+        NOW()
+    )
+    ON CONFLICT (email) DO UPDATE SET
+        name = EXCLUDED.name,
+        password_hash = EXCLUDED.password_hash,
+        role = EXCLUDED.role,
+        passport_number = EXCLUDED.passport_number,
+        nationality = EXCLUDED.nationality
+    """
+)
 
 
 def seed_test_users() -> None:
     """Create or update demo users (safe to re-run)."""
     db = SessionLocal()
     try:
-        use_enum_cast = _role_is_postgres_enum(db)
-        upsert_sql = _upsert_sql(use_enum_cast)
-
-        if use_enum_cast:
-            print("Detected PostgreSQL enum user_role - using CAST.")
-        else:
-            print("Detected VARCHAR role column - inserting plain strings.")
-
         for item in DEMO_USERS:
             hashed_password = hash_password(item["password"])
             db.execute(
-                upsert_sql,
+                UPSERT_SQL,
                 {
                     "name": item["name"],
                     "email": item["email"],
