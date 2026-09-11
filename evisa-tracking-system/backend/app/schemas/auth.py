@@ -14,26 +14,26 @@ from app.models.user import UserRole
 
 
 class UserRegister(BaseModel):
-    """Data required to register a new user."""
+    """
+    Public registration payload.
+
+    Role is intentionally NOT accepted from clients.
+    Backend always creates travellers.
+    """
 
     name: str = Field(..., min_length=2, max_length=100, examples=["John Doe"])
     email: EmailStr = Field(..., examples=["john@example.com"])
     password: str = Field(..., min_length=6, max_length=72, examples=["secret123"])
-    passport_number: Optional[str] = Field(None, max_length=50, examples=["P1234567"])
-    nationality: Optional[str] = Field(None, max_length=100, examples=["Indian"])
-    role: UserRole = Field(
-        default=UserRole.TRAVELLER,
-        description="Default is traveller. Use admin/officer only for testing.",
-    )
+    passport_number: str = Field(..., min_length=1, max_length=50, examples=["P1234567"])
+    nationality: str = Field(..., min_length=1, max_length=100, examples=["Indian"])
 
     @model_validator(mode="after")
     def validate_traveller_identity_fields(self):
-        """Travellers must provide passport number and nationality."""
-        if self.role == UserRole.TRAVELLER:
-            if not self.passport_number or not self.passport_number.strip():
-                raise ValueError("Passport number is required for travellers.")
-            if not self.nationality or not self.nationality.strip():
-                raise ValueError("Nationality is required for travellers.")
+        """Passport number and nationality are always required for public registration."""
+        if not self.passport_number or not self.passport_number.strip():
+            raise ValueError("Passport number is required.")
+        if not self.nationality or not self.nationality.strip():
+            raise ValueError("Nationality is required.")
         return self
 
 

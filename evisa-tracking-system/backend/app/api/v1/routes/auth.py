@@ -17,9 +17,10 @@ router = APIRouter()
 @router.post("/register", response_model=UserResponse, status_code=201)
 def register(user_data: UserRegister, db: Session = Depends(get_db)):
     """
-    Register a new user.
+    Register a new traveller account.
 
-    Password is hashed before saving. Default role is traveller.
+    Public registration always creates role=traveller.
+    Admin/officer accounts are not creatable via this endpoint.
     """
     user = register_user(db, user_data)
     return user

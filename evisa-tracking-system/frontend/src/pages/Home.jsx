@@ -19,29 +19,6 @@ const features = [
   },
 ];
 
-const roles = [
-  {
-    title: "Traveller Portal",
-    description:
-      "Apply for visa, upload documents, track status, and view your digital visa QR code.",
-    action: "Apply as Traveller",
-    to: "/register",
-  },
-  {
-    title: "Visa Administration",
-    description:
-      "Review applications, verify documents, issue or block digital visa codes.",
-    action: "Admin Access",
-    to: "/login",
-  },
-  {
-    title: "Border Officer Verification",
-    description: "Verify QR/6-digit code and record entry or exit at the border.",
-    action: "Officer Access",
-    to: "/login",
-  },
-];
-
 const timeline = [
   "Submit application",
   "Upload documents",
@@ -90,17 +67,18 @@ export default function Home() {
       </section>
 
       <section className="mt-10">
-        <h2 className="portal-section-title">Portal access</h2>
-        <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          {roles.map((role) => (
-            <article key={role.title} className="portal-card flex flex-col">
-              <h3 className="font-semibold text-slate-900">{role.title}</h3>
-              <p className="mt-2 flex-1 text-sm text-slate-600">{role.description}</p>
-              <Link to={role.to} className="btn-primary mt-4 inline-flex justify-center">
-                {role.action}
-              </Link>
-            </article>
-          ))}
+        <h2 className="portal-section-title">Traveller portal</h2>
+        <div className="mt-4 grid gap-4 lg:grid-cols-1">
+          <article className="portal-card flex flex-col">
+            <h3 className="font-semibold text-slate-900">Traveller Portal</h3>
+            <p className="mt-2 flex-1 text-sm text-slate-600">
+              Apply for visa, upload documents, track status, and view your digital visa QR
+              code.
+            </p>
+            <Link to="/register" className="btn-primary mt-4 inline-flex justify-center">
+              Apply as Traveller
+            </Link>
+          </article>
         </div>
       </section>
 

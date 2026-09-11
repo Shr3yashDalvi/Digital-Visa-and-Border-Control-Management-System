@@ -1,16 +1,18 @@
 """
-Seed demo accounts for Render Shell (and local Alembic DBs with user_role enum).
+Seed private internal staff accounts + optional traveller demo.
 
 Run from the backend folder:
     python -m scripts.seed_test_users
 
-Demo password for all accounts: test123
+Creates/updates:
+- Traveller demo (optional)
+- Private Admin
+- Private Border Officer
 
-Traveller: traveller@test.com / traveller
-Admin:     admin@test.com / admin
-Officer:   officer@test.com / officer
+Also disables old public demo admin/officer emails so they can no longer log in.
 """
 
+import secrets
 import sys
 from pathlib import Path
 
@@ -22,7 +24,8 @@ from sqlalchemy import text
 from app.core.database import SessionLocal
 from app.core.security import hash_password
 
-DEMO_USERS = [
+# Active accounts to create/update
+SEED_USERS = [
     {
         "name": "Demo Traveller",
         "email": "traveller@test.com",
@@ -33,18 +36,18 @@ DEMO_USERS = [
         "label": "Traveller",
     },
     {
-        "name": "Demo Admin",
-        "email": "admin@test.com",
-        "password": "test123",
+        "name": "Portal Admin",
+        "email": "shreyash@gmail.com",
+        "password": "188224",
         "role": "admin",
         "passport_number": None,
         "nationality": None,
         "label": "Admin",
     },
     {
-        "name": "Demo Officer",
-        "email": "officer@test.com",
-        "password": "test123",
+        "name": "Border Officer",
+        "email": "dalvi@gmail.com",
+        "password": "188224",
         "role": "officer",
         "passport_number": None,
         "nationality": None,
@@ -52,46 +55,85 @@ DEMO_USERS = [
     },
 ]
 
-# Explicit CAST to PostgreSQL enum user_role (fixes VARCHAR mismatch on Render).
-# ON CONFLICT (email) updates existing users — no duplicates.
-UPSERT_SQL = text(
-    """
-    INSERT INTO users (
-        name,
-        email,
-        password_hash,
-        role,
-        passport_number,
-        nationality,
-        created_at
+# Old public demo staff accounts — demote + randomize password so they fail login
+OLD_PUBLIC_DEMO_STAFF = [
+    "admin@test.com",
+    "officer@test.com",
+]
+
+
+def _role_is_enum(db) -> bool:
+    row = db.execute(
+        text(
+            """
+            SELECT udt_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'users'
+              AND column_name = 'role'
+            """
+        )
+    ).fetchone()
+    return bool(row and row[0] == "user_role")
+
+
+def _upsert_sql(use_enum_cast: bool):
+    role_expr = "CAST(:role AS user_role)" if use_enum_cast else ":role"
+    return text(
+        f"""
+        INSERT INTO users (
+            name,
+            email,
+            password_hash,
+            role,
+            passport_number,
+            nationality,
+            created_at
+        )
+        VALUES (
+            :name,
+            :email,
+            :password_hash,
+            {role_expr},
+            :passport_number,
+            :nationality,
+            NOW()
+        )
+        ON CONFLICT (email) DO UPDATE SET
+            name = EXCLUDED.name,
+            password_hash = EXCLUDED.password_hash,
+            role = EXCLUDED.role,
+            passport_number = EXCLUDED.passport_number,
+            nationality = EXCLUDED.nationality
+        """
     )
-    VALUES (
-        :name,
-        :email,
-        :password_hash,
-        CAST(:role AS user_role),
-        :passport_number,
-        :nationality,
-        NOW()
+
+
+def _disable_old_sql(use_enum_cast: bool):
+    role_expr = "CAST('traveller' AS user_role)" if use_enum_cast else "'traveller'"
+    return text(
+        f"""
+        UPDATE users
+        SET
+            password_hash = :password_hash,
+            role = {role_expr}
+        WHERE email = :email
+        """
     )
-    ON CONFLICT (email) DO UPDATE SET
-        name = EXCLUDED.name,
-        password_hash = EXCLUDED.password_hash,
-        role = EXCLUDED.role,
-        passport_number = EXCLUDED.passport_number,
-        nationality = EXCLUDED.nationality
-    """
-)
 
 
 def seed_test_users() -> None:
-    """Create or update demo users (safe to re-run)."""
+    """Create/update private staff + optional traveller; disable old demo staff."""
     db = SessionLocal()
     try:
-        for item in DEMO_USERS:
+        use_enum_cast = _role_is_enum(db)
+        upsert_sql = _upsert_sql(use_enum_cast)
+        disable_sql = _disable_old_sql(use_enum_cast)
+
+        for item in SEED_USERS:
             hashed_password = hash_password(item["password"])
             db.execute(
-                UPSERT_SQL,
+                upsert_sql,
                 {
                     "name": item["name"],
                     "email": item["email"],
@@ -103,9 +145,21 @@ def seed_test_users() -> None:
             )
             print(f"{item['label']} seeded")
 
+        for email in OLD_PUBLIC_DEMO_STAFF:
+            # Random unknown password — old demo logins will fail
+            unknown_hash = hash_password(secrets.token_urlsafe(32))
+            result = db.execute(
+                disable_sql,
+                {"email": email, "password_hash": unknown_hash},
+            )
+            if result.rowcount:
+                print(f"Disabled old public demo account: {email}")
+            else:
+                print(f"Old demo account not found (ok): {email}")
+
         db.commit()
-        print("Demo user seeding complete.")
-        print("Password for all demo accounts: test123")
+        print("Seeding complete.")
+        print("Old public admin/officer demo accounts are disabled.")
     except Exception as exc:
         db.rollback()
         print(f"Seeding failed: {exc}")

@@ -295,13 +295,18 @@ Use this flow for interviews or placement demos:
 | Step | Role | Action |
 |------|------|--------|
 | 1 | Traveller | Register → Apply for visa → Upload passport |
-| 2 | Admin | Login → Review application → Verify document → Approve → Generate code |
-| 3 | Officer | Login → Enter 6-digit code → Verify → Record entry |
+| 2 | Admin | Login with private credentials → Review → Verify → Approve → Generate code |
+| 3 | Officer | Login with private credentials → Verify code → Record entry |
 | 4 | Traveller | Dashboard shows QR + code → Check travel history |
 | 5 | Officer | Record exit |
 | 6 | Traveller | View stay calculator + notifications |
 
-**Tip:** Register three accounts with roles `traveller`, `admin`, and `officer` (role selector on register page).
+**Public access notes:**
+
+- Public users can register **only as travellers**.
+- Admin and Border Officer accounts are **private/internal**.
+- Admin/officer credentials are **never shown** in the frontend UI.
+- Admin/officer accounts are created only via the seed script (or direct database), not public registration.
 
 ---
 
@@ -397,17 +402,19 @@ After deploy, test:
 - `https://YOUR-RENDER-BACKEND.onrender.com/health`
 - `https://YOUR-RENDER-BACKEND.onrender.com/docs`
 
-**Seed demo users (Render Shell):**
+**Seed users (Render Shell):**
 
 ```bash
 python -m scripts.seed_test_users
 ```
 
-Demo logins (password `test123`):
+This seeds:
 
-- `traveller@test.com`
-- `admin@test.com`
-- `officer@test.com`
+- Optional traveller demo account (for internal testing)
+- Private admin and officer accounts (not shown in the UI)
+
+Public registration always creates **travellers only**.  
+Do **not** publish admin/officer credentials in the frontend or public docs.
 
 ### 3. Vercel React frontend
 

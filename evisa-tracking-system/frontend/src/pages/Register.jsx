@@ -4,12 +4,6 @@ import AuthCard from "../components/AuthCard.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getDashboardPath } from "../utils/auth.js";
 
-const ROLES = [
-  { value: "traveller", label: "Traveller" },
-  { value: "admin", label: "Admin (demo)" },
-  { value: "officer", label: "Airport Officer (demo)" },
-];
-
 function getRegisterErrorMessage(error) {
   let message = error?.response?.data?.detail || error?.response?.data?.message;
 
@@ -41,7 +35,6 @@ export default function Register() {
     name: "",
     email: "",
     password: "",
-    role: "traveller",
     passport_number: "",
     nationality: "",
   });
@@ -62,50 +55,35 @@ export default function Register() {
     setError("");
     setSubmitting(true);
 
-    const isTraveller = form.role === "traveller";
-
-    if (isTraveller) {
-      if (!form.passport_number.trim() || !form.nationality.trim()) {
-        setError("Passport number and nationality are required for traveller registration.");
-        setSubmitting(false);
-        return;
-      }
+    if (!form.passport_number.trim() || !form.nationality.trim()) {
+      setError("Passport number and nationality are required.");
+      setSubmitting(false);
+      return;
     }
 
+    // Public registration is traveller-only — do not send role.
     const payload = {
       name: form.name.trim(),
       email: form.email.trim().toLowerCase(),
       password: form.password,
-      role: form.role || "traveller",
+      passport_number: form.passport_number.trim(),
+      nationality: form.nationality.trim(),
     };
-
-    if (isTraveller) {
-      payload.passport_number = form.passport_number.trim();
-      payload.nationality = form.nationality.trim();
-    } else {
-      payload.passport_number = form.passport_number.trim() || null;
-      payload.nationality = form.nationality.trim() || null;
-    }
-
-    console.log("Register payload:", payload);
 
     try {
       const loggedInUser = await register(payload);
       navigate(getDashboardPath(loggedInUser.role), { replace: true });
     } catch (err) {
-      console.log("Register error:", err.response?.data || err);
       setError(getRegisterErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isTraveller = form.role === "traveller";
-
   return (
     <AuthCard
       title="Create account"
-      subtitle="Register to apply for a digital visa or access your role dashboard."
+      subtitle="Register as a traveller to apply for a digital visa."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -162,38 +140,19 @@ export default function Register() {
           />
         </div>
 
-        <div>
-          <label htmlFor="role" className="mb-1 block text-sm font-medium text-slate-700">
-            Role
-          </label>
-          <select
-            id="role"
-            name="role"
-            value={form.role}
-            onChange={handleChange}
-            className="input-field"
-          >
-            {ROLES.map((role) => (
-              <option key={role.value} value={role.value}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="passport_number"
               className="mb-1 block text-sm font-medium text-slate-700"
             >
-              {isTraveller ? "Passport number *" : "Passport number (optional)"}
+              Passport number *
             </label>
             <input
               id="passport_number"
               name="passport_number"
               type="text"
-              required={isTraveller}
+              required
               value={form.passport_number}
               onChange={handleChange}
               className="input-field"
@@ -204,13 +163,13 @@ export default function Register() {
               htmlFor="nationality"
               className="mb-1 block text-sm font-medium text-slate-700"
             >
-              {isTraveller ? "Nationality *" : "Nationality (optional)"}
+              Nationality *
             </label>
             <input
               id="nationality"
               name="nationality"
               type="text"
-              required={isTraveller}
+              required
               value={form.nationality}
               onChange={handleChange}
               className="input-field"
