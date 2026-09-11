@@ -17,6 +17,7 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "001_create_all_tables"
@@ -25,10 +26,58 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _create_enum_if_not_exists(type_name: str, values_sql: str) -> None:
+    """
+    Create a PostgreSQL ENUM only if it does not already exist.
+
+    Safe for redeploys / partial failed migrations where the type
+    was created but Alembic did not finish recording the revision.
+    """
+    op.execute(
+        f"""
+DO $$ BEGIN
+    CREATE TYPE {type_name} AS ENUM ({values_sql});
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+"""
+    )
+
+
 def upgrade() -> None:
-    # --- Enum types ---
-    user_role = sa.Enum("traveller", "admin", "officer", name="user_role")
-    application_status = sa.Enum(
+    # --- Enum types (idempotent) ---
+    _create_enum_if_not_exists(
+        "user_role",
+        "'traveller', 'admin', 'officer'",
+    )
+    _create_enum_if_not_exists(
+        "application_status",
+        "'SUBMITTED', 'DOCUMENTS_PENDING', 'UNDER_REVIEW', 'APPROVED', "
+        "'REJECTED', 'ACTIVE', 'EXPIRED', 'BLOCKED'",
+    )
+    _create_enum_if_not_exists(
+        "document_status",
+        "'PENDING', 'VERIFIED', 'REJECTED'",
+    )
+    _create_enum_if_not_exists(
+        "visa_code_status",
+        "'ACTIVE', 'EXPIRED', 'BLOCKED'",
+    )
+    _create_enum_if_not_exists(
+        "entry_exit_type",
+        "'ENTRY', 'EXIT'",
+    )
+
+    # create_type=False → SQLAlchemy will NOT emit CREATE TYPE again
+    # when create_table runs (that was causing DuplicateObject on Render).
+    user_role = postgresql.ENUM(
+        "traveller",
+        "admin",
+        "officer",
+        name="user_role",
+        create_type=False,
+    )
+    application_status = postgresql.ENUM(
         "SUBMITTED",
         "DOCUMENTS_PENDING",
         "UNDER_REVIEW",
@@ -38,16 +87,28 @@ def upgrade() -> None:
         "EXPIRED",
         "BLOCKED",
         name="application_status",
+        create_type=False,
     )
-    document_status = sa.Enum("PENDING", "VERIFIED", "REJECTED", name="document_status")
-    visa_code_status = sa.Enum("ACTIVE", "EXPIRED", "BLOCKED", name="visa_code_status")
-    entry_exit_type = sa.Enum("ENTRY", "EXIT", name="entry_exit_type")
-
-    user_role.create(op.get_bind(), checkfirst=True)
-    application_status.create(op.get_bind(), checkfirst=True)
-    document_status.create(op.get_bind(), checkfirst=True)
-    visa_code_status.create(op.get_bind(), checkfirst=True)
-    entry_exit_type.create(op.get_bind(), checkfirst=True)
+    document_status = postgresql.ENUM(
+        "PENDING",
+        "VERIFIED",
+        "REJECTED",
+        name="document_status",
+        create_type=False,
+    )
+    visa_code_status = postgresql.ENUM(
+        "ACTIVE",
+        "EXPIRED",
+        "BLOCKED",
+        name="visa_code_status",
+        create_type=False,
+    )
+    entry_exit_type = postgresql.ENUM(
+        "ENTRY",
+        "EXIT",
+        name="entry_exit_type",
+        create_type=False,
+    )
 
     # --- 1. users ---
     op.create_table(
@@ -206,8 +267,9 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_users_email"), table_name="users")
     op.drop_table("users")
 
-    sa.Enum(name="entry_exit_type").drop(op.get_bind(), checkfirst=True)
-    sa.Enum(name="visa_code_status").drop(op.get_bind(), checkfirst=True)
-    sa.Enum(name="document_status").drop(op.get_bind(), checkfirst=True)
-    sa.Enum(name="application_status").drop(op.get_bind(), checkfirst=True)
-    sa.Enum(name="user_role").drop(op.get_bind(), checkfirst=True)
+    # Safe drops if types were left behind by a partial migration
+    op.execute("DROP TYPE IF EXISTS entry_exit_type")
+    op.execute("DROP TYPE IF EXISTS visa_code_status")
+    op.execute("DROP TYPE IF EXISTS document_status")
+    op.execute("DROP TYPE IF EXISTS application_status")
+    op.execute("DROP TYPE IF EXISTS user_role")
